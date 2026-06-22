@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini AI Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for a polished look */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #33353a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4a4d54;
+        }
+        
+        /* Hide sidebar on small screens initially if needed, handled by classes */
+        .sidebar-open {
+            width: 16rem; /* w-64 */
+        }
+        .sidebar-closed {
+            width: 0px;
+        }
+    </style>
+</head>
+<body class="bg-[#131314] text-gray-200 font-sans overflow-hidden h-screen w-full flex">
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar-open transition-all duration-300 ease-in-out bg-[#1e1e1f] border-r border-gray-800 flex flex-col shrink-0 overflow-hidden">
+        <div class="p-4 flex items-center justify-between">
+            <div class="flex items-center gap-2 font-medium text-lg text-white whitespace-nowrap">
+                <i data-lucide="sparkles" class="w-5 h-5 text-blue-400"></i>
+                AI Studio
+            </div>
+            <button id="close-sidebar-btn" class="md:hidden p-1 hover:bg-gray-700 rounded-md">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        
+        <div class="p-3">
+            <button id="new-prompt-btn" class="w-full flex items-center gap-3 bg-[#2a2b2f] hover:bg-[#33353a] transition-colors p-3 rounded-full text-sm font-medium">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                Create new prompt
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-3 py-2">
+            <div class="text-xs font-semibold text-gray-500 mb-2 uppercase tracking-wider pl-2">Recent</div>
+            <div class="space-y-1">
+                <button class="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-[#2a2b2f] text-sm text-left truncate text-gray-300 transition-colors">
+                    <i data-lucide="message-square" class="w-4 h-4 shrink-0 text-gray-400"></i>
+                    <span class="truncate">Sandbox Session</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-gray-800 text-xs text-gray-500 whitespace-nowrap">
+            Gemini 2.5 Flash Preview
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col min-w-0">
+        
+        <!-- Header -->
+        <header class="h-14 flex items-center justify-between px-4 border-b border-gray-800 shrink-0 bg-[#131314]">
+            <div class="flex items-center gap-3">
+                <button id="open-sidebar-btn" class="hidden p-2 hover:bg-[#2a2b2f] rounded-full transition-colors">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <h1 class="font-medium text-gray-200">Freeform Prompt</h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <button class="flex items-center gap-2 bg-[#2a2b2f] hover:bg-[#33353a] px-4 py-1.5 rounded-full text-sm font-medium transition-colors">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Settings</span>
+                </button>
+                <button id="header-run-btn" disabled class="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600 px-6 py-1.5 rounded-full text-sm font-medium text-white transition-colors shadow-sm">
+                    <i data-lucide="play" class="w-4 h-4 fill-current run-icon"></i>
+                    <i data-lucide="loader-2" class="w-4 h-4 animate-spin loading-icon hidden"></i>
+                    Run
+                </button>
+            </div>
+        </header>
+
+        <!-- Workspace -->
+        <div class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+            
+            <!-- Chat / Output Area -->
+            <div class="flex-1 flex flex-col overflow-hidden bg-[#131314]">
+                <div class="flex-1 overflow-y-auto p-4 sm:p-6 pb-32 scroll-smooth" id="chat-scroll-container">
+                    <div id="messages-container" class="max-w-4xl mx-auto flex flex-col gap-6">
+                        <!-- Messages will be injected here -->
+                    </div>
+                    
+                    <!-- Loading Indicator -->
+                    <div id="loading-indicator" class="hidden max-w-4xl mx-auto flex gap-4 justify-start mt-6">
+                        <div class="w-8 h-8 rounded-full bg-blue-900/30 flex items-center justify-center shrink-0 border border-blue-800/50">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-blue-400"></i>
+                        </div>
+                        <div class="flex items-center gap-1 h-8">
+                            <div class="w-2 h-2 rounded-full bg-blue-500 animate-bounce" style="animation-delay: 0ms"></div>
+                            <div class="w-2 h-2 rounded-full bg-blue-500 animate-bounce" style="animation-delay: 150ms"></div>
+                            <div class="w-2 h-2 rounded-full bg-blue-500 animate-bounce" style="animation-delay: 300ms"></div>
+                        </div>
+                    </div>
+                    <div id="messages-end-ref"></div>
+                </div>
+
+                <!-- Input Area -->
+                <div class="absolute bottom-0 left-0 right-0 md:right-80 bg-gradient-to-t from-[#131314] via-[#131314] to-transparent pt-6 pb-6 px-4 sm:px-6">
+                    <div class="max-w-4xl mx-auto relative bg-[#1e1e1f] rounded-2xl border border-gray-700 shadow-lg focus-within:border-gray-500 transition-colors">
+                        <textarea
+                            id="prompt-input"
+                            placeholder="Type a prompt here..."
+                            class="w-full bg-transparent text-gray-100 placeholder-gray-500 px-4 py-4 pr-14 rounded-2xl resize-none outline-none max-h-48 min-h-[56px]"
+                            rows="1"
+                        ></textarea>
+                        <button
+                            id="input-run-btn"
+                            disabled
+                            class="absolute right-3 bottom-3 p-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600 text-white rounded-xl transition-colors"
+                        >
+                            <i data-lucide="play" class="w-4 h-4 fill-current run-icon"></i>
+                            <i data-lucide="loader-2" class="w-4 h-4 animate-spin loading-icon hidden"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Configuration Panel (Desktop Only) -->
+            <div class="hidden md:flex w-80 bg-[#1e1e1f] border-l border-gray-800 flex-col shrink-0 overflow-y-auto">
+                <div class="p-5 border-b border-gray-800">
+                    <h2 class="font-medium text-sm text-gray-200 mb-4">Run settings</h2>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="text-xs font-medium text-gray-400 mb-2 block">Model</label>
+                            <select class="w-full bg-[#131314] border border-gray-700 rounded-lg p-2.5 text-sm text-gray-200 outline-none focus:border-blue-500 appearance-none">
+                                <option>gemini-2.5-flash-preview</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-medium text-gray-400 mb-2 block">System Instructions</label>
+                            <textarea 
+                                id="system-instruction"
+                                placeholder="E.g., You are a helpful coding assistant."
+                                class="w-full bg-[#131314] border border-gray-700 rounded-lg p-3 text-sm text-gray-200 outline-none focus:border-blue-500 resize-none h-24"
+                            ></textarea>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-xs font-medium text-gray-400 block">Temperature</label>
+                                <span id="temperature-display" class="text-xs text-gray-300">0.7</span>
+                            </div>
+                            <input 
+                                type="range" 
+                                id="temperature-slider"
+                                min="0" 
+                                max="2" 
+                                step="0.1" 
+                                value="0.7"
+                                class="w-full accent-blue-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg appearance-none"
+                            />
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1">
+                                <span>Precise</span>
+                                <span>Creative</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Application Logic -->
+    <script>
+        // State
+        const state = {
+            prompt: '',
+            isLoading: false,
+            sidebarOpen: true,
+            temperature: 0.7,
+            systemInstruction: ''
+        };
+
+        const apiKey = ""; // API key is securely injected by the execution environment
+
+        // Elements
+        const promptInput = document.getElementById('prompt-input');
+        const messagesContainer = document.getElementById('messages-container');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const chatScrollContainer = document.getElementById('chat-scroll-container');
+        const messagesEndRef = document.getElementById('messages-end-ref');
+        
+        // Buttons
+        const headerRunBtn = document.getElementById('header-run-btn');
+        const inputRunBtn = document.getElementById('input-run-btn');
+        const newPromptBtn = document.getElementById('new-prompt-btn');
+        const openSidebarBtn = document.getElementById('open-sidebar-btn');
+        const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+        const sidebar = document.getElementById('sidebar');
+        
+        // Settings elements
+        const temperatureSlider = document.getElementById('temperature-slider');
+        const temperatureDisplay = document.getElementById('temperature-display');
+        const systemInstructionInput = document.getElementById('system-instruction');
+
+        // Initialize Icons
+        lucide.createIcons();
+
+        // Utility: Escape HTML to prevent XSS
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        // Auto-scroll to bottom
+        function scrollToBottom() {
+            messagesEndRef.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Add a message to the UI
+        function appendMessage(role, content) {
+            const isUser = role === 'user';
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex gap-4 ${isUser ? 'justify-end' : 'justify-start'}`;
+            
+            const modelIcon = `
+                <div class="w-8 h-8 rounded-full bg-blue-900/30 flex items-center justify-center shrink-0 border border-blue-800/50">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-blue-400"></i>
+                </div>
+            `;
+            
+            const userIcon = `
+                <div class="w-8 h-8 rounded-full bg-gray-800 flex items-center justify-center shrink-0">
+                    <i data-lucide="user" class="w-4 h-4 text-gray-400"></i>
+                </div>
+            `;
+
+            const messageContent = `
+                <div class="max-w-[85%] rounded-2xl p-4 whitespace-pre-wrap text-[15px] leading-relaxed ${
+                    isUser ? 'bg-[#2a2b2f] text-gray-100 rounded-br-sm' : 'bg-transparent text-gray-300'
+                }">${escapeHTML(content)}</div>
+            `;
+
+            messageDiv.innerHTML = `
+                ${!isUser ? modelIcon : ''}
+                ${messageContent}
+                ${isUser ? userIcon : ''}
+            `;
+
+            messagesContainer.appendChild(messageDiv);
+            lucide.createIcons({ root: messageDiv }); // Re-init icons for the new elements
+            scrollToBottom();
+        }
+
+        // Toggle Loading State
+        function setLoading(isLoading) {
+            state.isLoading = isLoading;
+            const buttons = [headerRunBtn, inputRunBtn];
+            
+            if (isLoading) {
+                loadingIndicator.classList.remove('hidden');
+                buttons.forEach(btn => {
+                    btn.disabled = true;
+                    btn.querySelector('.run-icon').classList.add('hidden');
+                    btn.querySelector('.loading-icon').classList.remove('hidden');
+                });
+            } else {
+                loadingIndicator.classList.add('hidden');
+                updateRunButtonsState(); // Re-evaluate based on prompt text
+                buttons.forEach(btn => {
+                    btn.querySelector('.run-icon').classList.remove('hidden');
+                    btn.querySelector('.loading-icon').classList.add('hidden');
+                });
+            }
+            scrollToBottom();
+        }
+
+        // Generate Response via API
+        async function generateResponse(userText) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userText }] }],
+                generationConfig: {
+                    temperature: state.temperature
+                }
+            };
+
+            if (state.systemInstruction.trim()) {
+                payload.systemInstruction = { parts: [{ text: state.systemInstruction }] };
+            }
+
+            const fetchWithRetry = async (retries = 5) => {
+                let delay = 1000;
+                for (let i = 0; i <= retries; i++) {
+                    try {
+                        const response = await fetch(url, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        return await response.json();
+                    } catch (e) {
+                        if (i === retries) throw e;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    }
+                }
+            };
+
+            try {
+                const data = await fetchWithRetry();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated.";
+            } catch (error) {
+                return `Error: Could not reach Gemini API. Please try again later.`;
+            }
+        }
+
+        // Handle the Run action
+        async function handleRun() {
+            if (!state.prompt.trim() || state.isLoading) return;
+
+            const userText = state.prompt;
+            
+            // Clear input and reset rows
+            state.prompt = '';
+            promptInput.value = '';
+            promptInput.rows = 1;
+            updateRunButtonsState();
+
+            // Append User Message
+            appendMessage('user', userText);
+            setLoading(true);
+
+            // Fetch and Append Model Message
+            const responseText = await generateResponse(userText);
+            setLoading(false);
+            appendMessage('model', responseText);
+        }
+
+        // Update run buttons disabled state
+        function updateRunButtonsState() {
+            const disabled = !state.prompt.trim() || state.isLoading;
+            headerRunBtn.disabled = disabled;
+            inputRunBtn.disabled = disabled;
+        }
+
+        // Event Listeners: Input & Textarea
+        promptInput.addEventListener('input', (e) => {
+            state.prompt = e.target.value;
+            updateRunButtonsState();
+            
+            // Auto-resize textarea logic
+            const lines = e.target.value.split('\n').length;
+            e.target.rows = Math.min(5, Math.max(1, lines));
+        });
+
+        promptInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleRun();
+            }
+        });
+
+        // Event Listeners: Buttons
+        headerRunBtn.addEventListener('click', handleRun);
+        inputRunBtn.addEventListener('click', handleRun);
+
+        newPromptBtn.addEventListener('click', () => {
+            messagesContainer.innerHTML = '';
+            appendMessage('model', 'Welcome to the AI Studio Sandbox. Enter a prompt below to get started.');
+        });
+
+        // Sidebar Toggles
+        function toggleSidebar(open) {
+            state.sidebarOpen = open;
+            if (open) {
+                sidebar.classList.remove('sidebar-closed');
+                sidebar.classList.add('sidebar-open');
+                openSidebarBtn.classList.add('hidden');
+            } else {
+                sidebar.classList.remove('sidebar-open');
+                sidebar.classList.add('sidebar-closed');
+                openSidebarBtn.classList.remove('hidden');
+            }
+        }
+
+        closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
+        openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
+
+        // Settings Listeners
+        temperatureSlider.addEventListener('input', (e) => {
+            state.temperature = parseFloat(e.target.value);
+            temperatureDisplay.textContent = state.temperature;
+        });
+
+        systemInstructionInput.addEventListener('input', (e) => {
+            state.systemInstruction = e.target.value;
+        });
+
+        // Initialize Chat
+        appendMessage('model', 'Welcome to the AI Studio Sandbox. Enter a prompt below to get started.');
+
+    </script>
+</body>
+</html>
